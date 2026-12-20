@@ -36,3 +36,9 @@ Open harvest batches are listed at `GET /api/batches`; optional filters are `q`,
 `category`, and `district`. Pagination uses `page` and `limit` (default 1 and 6),
 and sorting accepts `harvest-asc`, `harvest-desc`, `price-asc`, or `price-desc`.
 Use `GET /api/batches/:batchId` to retrieve a batch by its MongoDB ObjectId.
+
+Authenticated users can create an order with `POST /api/orders`, and read their own
+orders with `GET /api/orders` or `GET /api/orders/:orderId`. The create request body
+requires `batchId`, `quantityKg`, `buyerName`, `phone`, and `deliveryAddress`; `note`
+is optional. Stock reservation and order creation run in one MongoDB transaction.
+New orders start as `pending_payment`; payment processing is handled separately.

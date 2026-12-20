@@ -134,4 +134,4 @@ async function getBatchById(batchId) {
   return toBatchResponse(batch);
 }
 
-export { listBatches, getBatchById };
+export { listBatches, getBatchById, toBatchResponse };

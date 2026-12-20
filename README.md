@@ -62,3 +62,16 @@ and returns `{ "reply": "..." }`. Each history item has a `role` (`user` or `ass
 and `content`; include up to four complete, alternating turns. Configure `GEMINI_API_KEY`
 and `GEMINI_MODEL` in `.env`. Requests use Gemini's stateless mode, and the backend does
 not persist chat history. If Gemini is not configured, the endpoint responds with `503`.
+
+Operator routes under `/api/operator` require an authenticated user whose server-managed
+`role` is `operator`; selecting operator as `accountType` during sign-up does not grant
+access. `GET` and `POST /api/operator/batches` list and create batches; `GET`, `PATCH`,
+and `DELETE /api/operator/batches/:batchId` retrieve, update, and delete a batch owned
+by the signed-in operator. Creation requires `title`, `cropName`, `category`, `district`,
+`harvestDate` (`YYYY-MM-DD`), `pricePerKg`, `availableKg`, and `description`.
+
+New batches start as unpublished `draft`s. Allowed status transitions are
+`draft -> open`, `open -> paused|ready`, `paused -> open`, `ready -> dispatched`, and
+`dispatched -> delivered`; only `open` batches appear in the public catalog. Only drafts
+can be deleted, and inventory quantities cannot be edited after creation through this
+API, so existing order reservations are not overwritten.

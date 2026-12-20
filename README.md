@@ -31,3 +31,8 @@ Better Auth JWT in the `Authorization: Bearer <token>` header.
 
 The public crop catalog is available at `GET /api/crops`, with optional `category`
 and `q` query filters. `GET /api/crops/:cropId` returns a crop by its MongoDB ObjectId.
+
+Open harvest batches are listed at `GET /api/batches`; optional filters are `q`,
+`category`, and `district`. Pagination uses `page` and `limit` (default 1 and 6),
+and sorting accepts `harvest-asc`, `harvest-desc`, `price-asc`, or `price-desc`.
+Use `GET /api/batches/:batchId` to retrieve a batch by its MongoDB ObjectId.

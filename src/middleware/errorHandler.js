@@ -11,11 +11,13 @@ function errorHandler(error, _req, res, next) {
       ? candidateStatus
       : 500;
   const message =
-    statusCode >= 500
-      ? "Internal server error"
-      : error && error.message
-        ? error.message
-        : "Request failed";
+    statusCode === 503
+      ? "Service unavailable"
+      : statusCode >= 500
+        ? "Internal server error"
+        : error && error.message
+          ? error.message
+          : "Request failed";
 
   if (statusCode >= 500) {
     const errorName = error && error.name ? error.name : "Error";

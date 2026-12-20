@@ -6,6 +6,7 @@ import cropRoutes from "./modules/crop/crop.route.js";
 import batchRoutes from "./modules/batch/batch.route.js";
 import orderRoutes from "./modules/order/order.route.js";
 import paymentRoutes from "./modules/payment/payment.route.js";
+import aiRoutes from "./modules/ai/ai.route.js";
 import errorHandler from "./middleware/errorHandler.js";
 import responseHandler from "./utils/responseHandler.js";
 import env from "./config/env.js";
@@ -27,6 +28,7 @@ app.use("/api/crops", cropRoutes);
 app.use("/api/batches", batchRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/ai", aiRoutes);
 
 app.use((req, res) => {
   responseHandler(res, 404, `Route not found: ${req.method} ${req.path}`);

@@ -92,6 +92,11 @@ if (sslCommerzBackendUrl) {
   }
 }
 
+const geminiModel = process.env.GEMINI_MODEL;
+if (geminiModel && !/^[a-zA-Z0-9._-]{1,100}$/.test(geminiModel)) {
+  throw new Error("GEMINI_MODEL contains invalid characters");
+}
+
 const env = {
   mongodbUri,
   mongodbDbName,
@@ -104,6 +109,8 @@ const env = {
   sslCommerzStoreId: process.env.SSLCOMMERZ_STORE_ID,
   sslCommerzStorePassword: process.env.SSLCOMMERZ_STORE_PASSWORD,
   sslCommerzBackendUrl: parsedSslCommerzBackendUrl?.origin,
+  geminiApiKey: process.env.GEMINI_API_KEY,
+  geminiModel,
 };
 
 export default env;

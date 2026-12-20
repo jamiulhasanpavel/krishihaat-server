@@ -56,3 +56,9 @@ SSLCommerz callbacks and IPN notifications are verified server-to-server before
 payment or order status changes. Payment results redirect to the frontend
 `/payment/result` route. That frontend result route is not part of this backend step;
 customer city and four-digit Bangladesh postcode are supplied at payment initiation.
+
+The authenticated `POST /api/ai/chat` endpoint accepts `{ "message": "...", "history": [] }`
+and returns `{ "reply": "..." }`. Each history item has a `role` (`user` or `assistant`)
+and `content`; include up to four complete, alternating turns. Configure `GEMINI_API_KEY`
+and `GEMINI_MODEL` in `.env`. Requests use Gemini's stateless mode, and the backend does
+not persist chat history. If Gemini is not configured, the endpoint responds with `503`.

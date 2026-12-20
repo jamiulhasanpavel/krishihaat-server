@@ -67,6 +67,31 @@ if (
   throw new Error("FRONTEND_URL must be a valid HTTP or HTTPS URL");
 }
 
+const sslCommerzMode = process.env.SSLCOMMERZ_MODE;
+if (sslCommerzMode && !["sandbox", "live"].includes(sslCommerzMode)) {
+  throw new Error("SSLCOMMERZ_MODE must be either sandbox or live");
+}
+
+const sslCommerzBackendUrl = process.env.SSLCOMMERZ_BACKEND_URL;
+let parsedSslCommerzBackendUrl;
+if (sslCommerzBackendUrl) {
+  try {
+    parsedSslCommerzBackendUrl = new URL(sslCommerzBackendUrl);
+  } catch {
+    throw new Error("SSLCOMMERZ_BACKEND_URL must be a valid HTTP or HTTPS URL");
+  }
+
+  if (
+    !["http:", "https:"].includes(parsedSslCommerzBackendUrl.protocol) ||
+    parsedSslCommerzBackendUrl.username ||
+    parsedSslCommerzBackendUrl.password ||
+    parsedSslCommerzBackendUrl.search ||
+    parsedSslCommerzBackendUrl.hash
+  ) {
+    throw new Error("SSLCOMMERZ_BACKEND_URL must be a valid HTTP or HTTPS base URL");
+  }
+}
+
 const env = {
   mongodbUri,
   mongodbDbName,
@@ -75,6 +100,10 @@ const env = {
   betterAuthSecret,
   betterAuthUrl,
   frontendOrigin: parsedFrontendUrl.origin,
+  sslCommerzMode,
+  sslCommerzStoreId: process.env.SSLCOMMERZ_STORE_ID,
+  sslCommerzStorePassword: process.env.SSLCOMMERZ_STORE_PASSWORD,
+  sslCommerzBackendUrl: parsedSslCommerzBackendUrl?.origin,
 };
 
 export default env;

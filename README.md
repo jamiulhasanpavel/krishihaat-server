@@ -42,3 +42,17 @@ orders with `GET /api/orders` or `GET /api/orders/:orderId`. The create request 
 requires `batchId`, `quantityKg`, `buyerName`, `phone`, and `deliveryAddress`; `note`
 is optional. Stock reservation and order creation run in one MongoDB transaction.
 New orders start as `pending_payment`; payment processing is handled separately.
+
+To enable SSLCommerz, set `SSLCOMMERZ_MODE` (`sandbox` or `live`),
+`SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, and
+`SSLCOMMERZ_BACKEND_URL` in the local `.env`. Use a public callback URL (for local
+sandbox testing, expose the backend through a secure tunnel). Credentials are not
+required for the server to start, but the payment endpoint returns `503` until these
+settings are present.
+
+Authenticated users start checkout with `POST /api/payments/initiate` and
+`{ "orderId": "...", "customerCity": "...", "customerPostcode": "1234" }`.
+SSLCommerz callbacks and IPN notifications are verified server-to-server before
+payment or order status changes. Payment results redirect to the frontend
+`/payment/result` route. That frontend result route is not part of this backend step;
+customer city and four-digit Bangladesh postcode are supplied at payment initiation.

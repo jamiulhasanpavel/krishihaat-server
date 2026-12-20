@@ -7,3 +7,5 @@
 3. Set `MONGODB_URI` and `MONGODB_DB_NAME` in `.env` for your MongoDB instance.
 
 Do not commit `.env`; keep credentials in local environment configuration.
+
+Run the server with `npm start`, or use `npm run dev` during development.

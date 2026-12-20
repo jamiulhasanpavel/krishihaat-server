@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import { authHandler } from "./modules/auth/auth.route.js";
 import userRoutes from "./modules/user/user.route.js";
+import cropRoutes from "./modules/crop/crop.route.js";
 import errorHandler from "./middleware/errorHandler.js";
 import responseHandler from "./utils/responseHandler.js";
 import env from "./config/env.js";
@@ -18,6 +19,7 @@ app.all("/api/auth/*splat", authHandler);
 
 app.use(express.json());
 app.use("/api/users", userRoutes);
+app.use("/api/crops", cropRoutes);
 
 app.use((req, res) => {
   responseHandler(res, 404, `Route not found: ${req.method} ${req.path}`);

@@ -28,3 +28,6 @@ is still active.
 
 `GET /api/users/me` returns the authenticated user's safe profile fields. Send the
 Better Auth JWT in the `Authorization: Bearer <token>` header.
+
+The public crop catalog is available at `GET /api/crops`, with optional `category`
+and `q` query filters. `GET /api/crops/:cropId` returns a crop by its MongoDB ObjectId.

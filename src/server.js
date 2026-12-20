@@ -1,6 +1,7 @@
-const app = require("./app");
-const { closeDB, connectDB } = require("./config/db");
-const env = require("./config/env");
+import app from "./app.js";
+import { closeDB, connectDB } from "./config/db.js";
+import env from "./config/env.js";
+import { pathToFileURL } from "node:url";
 
 function listen(port) {
   return new Promise((resolve, reject) => {
@@ -47,7 +48,7 @@ async function startServer() {
   return server;
 }
 
-if (require.main === module) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   startServer().catch((error) => {
     const errorName = error && error.name ? error.name : "Error";
     console.error(`Server startup failed (${errorName})`);
@@ -55,6 +56,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {
-  startServer,
-};
+export { startServer };

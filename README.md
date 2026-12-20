@@ -4,8 +4,24 @@
 
 1. Install dependencies with `npm install`.
 2. Copy `.env.example` to `.env`.
-3. Set `MONGODB_URI` and `MONGODB_DB_NAME` in `.env` for your MongoDB instance.
+3. Set `MONGODB_URL` for your MongoDB instance. `MONGODB_DB_NAME` defaults to `krishihaat`.
+4. Set `BETTER_AUTH_SECRET` to a random secret of at least 32 bytes and configure `BETTER_AUTH_URL`.
 
 Do not commit `.env`; keep credentials in local environment configuration.
 
+If Node.js cannot resolve an Atlas `mongodb+srv` address on Windows, set the optional
+`MONGODB_DNS_SERVER` to an IPv4 or IPv6 DNS server configured on the machine.
+
 Run the server with `npm start`, or use `npm run dev` during development.
+
+Generate a Better Auth secret with:
+
+```powershell
+node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.log(randomBytes(32).toString('hex'))"
+```
+
+Better Auth handles email/password registration, sign-in, and session cookies under `/api/auth`.
+The JWT plugin exposes `/api/auth/token` for signed access tokens and `/api/auth/jwks`
+for public-key verification. Protected API requests use the JWT from `/api/auth/token`
+as a Bearer token; the server verifies it with Better Auth and checks that its session
+is still active.

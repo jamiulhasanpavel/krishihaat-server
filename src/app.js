@@ -1,8 +1,12 @@
-const express = require("express");
-const errorHandler = require("./middleware/errorHandler");
-const responseHandler = require("./utils/responseHandler");
+import express from "express";
+import { authHandler } from "./modules/auth/auth.route.js";
+import errorHandler from "./middleware/errorHandler.js";
+import responseHandler from "./utils/responseHandler.js";
 
 const app = express();
+
+app.all("/api/auth", authHandler);
+app.all("/api/auth/*splat", authHandler);
 
 app.use(express.json());
 
@@ -12,4 +16,4 @@ app.use((req, res) => {
 
 app.use(errorHandler);
 
-module.exports = app;
+export default app;

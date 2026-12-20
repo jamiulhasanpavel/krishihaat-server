@@ -1,6 +1,6 @@
-const { connectDB, getDB, closeDB } = require("./src/config/db");
+import { connectDB, getDB, closeDB } from "./src/config/db.js";
 
-module.exports = {
+export {
   connectDB,
   getDB,
   closeDB,

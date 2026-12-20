@@ -1,22 +1,24 @@
-const dotenv = require("dotenv");
+import dotenv from "dotenv";
+import { isIP } from "node:net";
 
 const dotenvResult = dotenv.config();
 if (dotenvResult.error && dotenvResult.error.code !== "ENOENT") {
   throw dotenvResult.error;
 }
 
-const mongodbUri = process.env.MONGODB_URI;
+const mongodbUri = process.env.MONGODB_URL || process.env.MONGODB_URI;
 if (!mongodbUri) {
-  throw new Error("Missing required environment variable: MONGODB_URI");
+  throw new Error("Missing required environment variable: MONGODB_URL");
 }
 
 if (!/^mongodb(?:\+srv)?:\/\//.test(mongodbUri)) {
   throw new Error("MONGODB_URI must use the mongodb:// or mongodb+srv:// scheme");
 }
 
-const mongodbDbName = process.env.MONGODB_DB_NAME;
-if (!mongodbDbName) {
-  throw new Error("Missing required environment variable: MONGODB_DB_NAME");
+const mongodbDbName = process.env.MONGODB_DB_NAME || "krishihaat";
+const mongodbDnsServer = process.env.MONGODB_DNS_SERVER;
+if (mongodbDnsServer && !isIP(mongodbDnsServer)) {
+  throw new Error("MONGODB_DNS_SERVER must be an IPv4 or IPv6 address");
 }
 
 const parsedPort = Number(process.env.PORT || 5000);
@@ -24,8 +26,38 @@ if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
   throw new Error("PORT must be an integer between 1 and 65535");
 }
 
-module.exports = {
+const betterAuthSecret = process.env.BETTER_AUTH_SECRET;
+if (!betterAuthSecret || Buffer.byteLength(betterAuthSecret, "utf8") < 32) {
+  throw new Error("BETTER_AUTH_SECRET must be at least 32 bytes");
+}
+
+const betterAuthUrl = process.env.BETTER_AUTH_URL;
+if (!betterAuthUrl) {
+  throw new Error("Missing required environment variable: BETTER_AUTH_URL");
+}
+
+let parsedBetterAuthUrl;
+try {
+  parsedBetterAuthUrl = new URL(betterAuthUrl);
+} catch {
+  throw new Error("BETTER_AUTH_URL must be a valid HTTP or HTTPS URL");
+}
+
+if (
+  !["http:", "https:"].includes(parsedBetterAuthUrl.protocol) ||
+  parsedBetterAuthUrl.username ||
+  parsedBetterAuthUrl.password
+) {
+  throw new Error("BETTER_AUTH_URL must be a valid HTTP or HTTPS URL");
+}
+
+const env = {
   mongodbUri,
   mongodbDbName,
+  mongodbDnsServer,
   port: parsedPort,
+  betterAuthSecret,
+  betterAuthUrl,
 };
+
+export default env;

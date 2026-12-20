@@ -11,4 +11,4 @@ function responseHandler(res, statusCode, message, data) {
   return res.status(statusCode).json(body);
 }
 
-module.exports = responseHandler;
+export default responseHandler;

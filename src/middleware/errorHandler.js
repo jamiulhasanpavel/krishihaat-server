@@ -1,4 +1,4 @@
-const responseHandler = require("../utils/responseHandler");
+import responseHandler from "../utils/responseHandler.js";
 
 function errorHandler(error, _req, res, next) {
   if (res.headersSent) {
@@ -25,4 +25,4 @@ function errorHandler(error, _req, res, next) {
   return responseHandler(res, statusCode, message);
 }
 
-module.exports = errorHandler;
+export default errorHandler;

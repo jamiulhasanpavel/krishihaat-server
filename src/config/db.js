@@ -1,25 +1,24 @@
-const { MongoClient } = require("mongodb");
-const env = require("./env");
+import { MongoClient } from "mongodb";
+import dns from "node:dns";
+import env from "./env.js";
 
-let client;
-let database;
+if (env.mongodbDnsServer) {
+  dns.setServers([env.mongodbDnsServer]);
+}
+
+const client = new MongoClient(env.mongodbUri);
+const database = client.db(env.mongodbDbName);
 let connectionPromise;
 
 function connectDB() {
-  if (database) {
-    return Promise.resolve(database);
-  }
-
   if (!connectionPromise) {
-    client = new MongoClient(env.mongodbUri);
     connectionPromise = client
       .connect()
       .then(() => {
-        database = client.db(env.mongodbDbName);
+        console.log("MongoDB successfully connected");
         return database;
       })
       .catch((error) => {
-        client = undefined;
         connectionPromise = undefined;
         throw error;
       });
@@ -29,27 +28,25 @@ function connectDB() {
 }
 
 function getDB() {
-  if (!database) {
-    throw new Error("MongoDB is not connected; call connectDB() first");
-  }
-
   return database;
 }
 
+function getMongoClient() {
+  return client;
+}
+
 async function closeDB() {
-  if (!client) {
+  if (!connectionPromise) {
     return;
   }
 
-  const activeClient = client;
-  await activeClient.close();
-  client = undefined;
-  database = undefined;
+  await client.close();
   connectionPromise = undefined;
 }
 
-module.exports = {
+export {
   connectDB,
   getDB,
+  getMongoClient,
   closeDB,
 };

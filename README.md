@@ -5,7 +5,7 @@
 1. Install dependencies with `npm install`.
 2. Copy `.env.example` to `.env`.
 3. Set `MONGODB_URL` for your MongoDB instance. `MONGODB_DB_NAME` defaults to `krishihaat`.
-4. Set `BETTER_AUTH_SECRET` to a random secret of at least 32 bytes and configure `BETTER_AUTH_URL`.
+4. Set `BETTER_AUTH_SECRET` to a random secret of at least 32 bytes and configure `BETTER_AUTH_URL` and `FRONTEND_URL`.
 
 Do not commit `.env`; keep credentials in local environment configuration.
 
@@ -25,3 +25,6 @@ The JWT plugin exposes `/api/auth/token` for signed access tokens and `/api/auth
 for public-key verification. Protected API requests use the JWT from `/api/auth/token`
 as a Bearer token; the server verifies it with Better Auth and checks that its session
 is still active.
+
+`GET /api/users/me` returns the authenticated user's safe profile fields. Send the
+Better Auth JWT in the `Authorization: Bearer <token>` header.

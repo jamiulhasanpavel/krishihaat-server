@@ -17,12 +17,12 @@ async function verifySessionJwt(token) {
 
   const session = await getDB().collection("session").findOne(
     {
-      id: payload.sessionId,
+      _id: payload.sessionId,
       userId: payload.sub,
       expiresAt: { $gt: new Date() },
     },
     {
-      projection: { id: 1, userId: 1 },
+      projection: { _id: 1, userId: 1 },
     },
   );
 

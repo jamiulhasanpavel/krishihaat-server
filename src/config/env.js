@@ -51,6 +51,22 @@ if (
   throw new Error("BETTER_AUTH_URL must be a valid HTTP or HTTPS URL");
 }
 
+const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+let parsedFrontendUrl;
+try {
+  parsedFrontendUrl = new URL(frontendUrl);
+} catch {
+  throw new Error("FRONTEND_URL must be a valid HTTP or HTTPS URL");
+}
+
+if (
+  !["http:", "https:"].includes(parsedFrontendUrl.protocol) ||
+  parsedFrontendUrl.username ||
+  parsedFrontendUrl.password
+) {
+  throw new Error("FRONTEND_URL must be a valid HTTP or HTTPS URL");
+}
+
 const env = {
   mongodbUri,
   mongodbDbName,
@@ -58,6 +74,7 @@ const env = {
   port: parsedPort,
   betterAuthSecret,
   betterAuthUrl,
+  frontendOrigin: parsedFrontendUrl.origin,
 };
 
 export default env;

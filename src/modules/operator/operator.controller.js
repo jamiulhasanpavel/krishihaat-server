@@ -3,6 +3,7 @@ import {
   createOperatorBatch,
   getOperatorBatch,
   listOperatorBatches,
+  listOperatorOrders,
   removeOperatorDraft,
   updateOperatorBatch,
 } from "./operator.service.js";
@@ -10,6 +11,11 @@ import {
 async function getBatches(req, res) {
   const batches = await listOperatorBatches(req.user.id, req.query);
   return responseHandler(res, 200, "Operator batches retrieved successfully", batches);
+}
+
+async function getOrders(req, res) {
+  const orders = await listOperatorOrders(req.user.id, req.query);
+  return responseHandler(res, 200, "Operator orders retrieved successfully", orders);
 }
 
 async function getBatch(req, res) {
@@ -32,4 +38,4 @@ async function deleteDraftBatch(req, res) {
   return responseHandler(res, 200, "Draft batch deleted successfully", result);
 }
 
-export { getBatches, getBatch, createBatch, updateBatch, deleteDraftBatch };
+export { getBatches, getOrders, getBatch, createBatch, updateBatch, deleteDraftBatch };

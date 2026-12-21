@@ -3,6 +3,7 @@ import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { jwt } from "better-auth/plugins";
 import env from "../../config/env.js";
 import { getDB, getMongoClient } from "../../config/db.js";
+import { sendPasswordResetEmail } from "./email.service.js";
 
 const auth = betterAuth({
   appName: "KrishiHaat",
@@ -12,12 +13,32 @@ const auth = betterAuth({
   database: mongodbAdapter(getDB(), {
     client: getMongoClient(),
   }),
+  socialProviders: env.googleClientId
+    ? {
+        google: {
+          clientId: env.googleClientId,
+          clientSecret: env.googleClientSecret,
+        },
+      }
+    : {},
   user: {
     additionalFields: {
       accountType: {
         type: "string",
         required: false,
         defaultValue: "buyer",
+        input: true,
+        returned: true,
+      },
+      phone: {
+        type: "string",
+        required: false,
+        input: true,
+        returned: true,
+      },
+      district: {
+        type: "string",
+        required: false,
         input: true,
         returned: true,
       },
@@ -32,6 +53,12 @@ const auth = betterAuth({
   },
   emailAndPassword: {
     enabled: true,
+    sendResetPassword: ({ user, url }) => sendPasswordResetEmail({
+      to: user.email,
+      url,
+    }),
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
   },
   plugins: [
     jwt({

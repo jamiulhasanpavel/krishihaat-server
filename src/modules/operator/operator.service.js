@@ -4,9 +4,12 @@ import {
   deleteDraftOperatorBatch,
   findOperatorBatchById,
   findOperatorBatches,
+  findOperatorOrders,
   insertOperatorBatch,
   updateOperatorBatch as persistOperatorBatchUpdate,
 } from "./operator.model.js";
+import { findBatchStatuses } from "../order/order.model.js";
+import { toOrderResponse } from "../order/order.service.js";
 
 const MAX_BATCH_KG = 1_000_000_000;
 const MAX_PRICE = 1_000_000;
@@ -263,6 +266,54 @@ async function listOperatorBatches(operatorId, query) {
   };
 }
 
+async function listOperatorOrders(operatorId, query) {
+  if (typeof operatorId !== "string" || !operatorId) {
+    throw createHttpError(401, "Unauthorized");
+  }
+
+  const page = parsePageValue(query.page, "page", 1, 10000);
+  const limit = parsePageValue(query.limit, "limit", 20, 100);
+  let batchId;
+
+  if (query.batchId !== undefined) {
+    if (typeof query.batchId !== "string" || !/^[\da-f]{24}$/i.test(query.batchId)) {
+      throw createHttpError(400, "Invalid batch ID");
+    }
+
+    batchId = new ObjectId(query.batchId);
+    const batch = await findOperatorBatchById(batchId, operatorId);
+    if (!batch) {
+      throw createHttpError(404, "Batch not found");
+    }
+  }
+
+  const result = await findOperatorOrders(
+    operatorId,
+    batchId,
+    (page - 1) * limit,
+    limit,
+  );
+  const batchStatuses = await findBatchStatuses(
+    result.items.map((order) => order.batchId),
+  );
+  const statusByBatchId = new Map(
+    batchStatuses.map((batch) => [batch._id.toString(), batch.status]),
+  );
+
+  return {
+    items: result.items.map((order) => toOrderResponse({
+      ...order,
+      batchStatus: statusByBatchId.get(order.batchId.toString()) || null,
+    })),
+    pagination: {
+      page,
+      limit,
+      totalItems: result.totalItems,
+      totalPages: Math.ceil(result.totalItems / limit),
+    },
+  };
+}
+
 async function getOperatorBatch(operatorId, batchId) {
   if (typeof operatorId !== "string" || !operatorId) {
     throw createHttpError(401, "Unauthorized");
@@ -348,6 +399,7 @@ async function removeOperatorDraft(operatorId, batchId) {
 
 export {
   listOperatorBatches,
+  listOperatorOrders,
   getOperatorBatch,
   createOperatorBatch,
   updateOperatorBatch,

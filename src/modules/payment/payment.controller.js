@@ -1,12 +1,28 @@
 import env from "../../config/env.js";
+import { isSslCommerzConfigured } from "../../config/sslcommerz.js";
 import responseHandler from "../../utils/responseHandler.js";
-import { initiatePayment, processGatewayCallback } from "./payment.service.js";
+import {
+  initiatePayment,
+  listBuyerPayments,
+  processGatewayCallback,
+} from "./payment.service.js";
 
 function paymentResultUrl(result) {
   const url = new URL("/payment/result", env.frontendOrigin);
   url.searchParams.set("status", result.status);
   url.searchParams.set("orderId", result.orderId);
   return url.toString();
+}
+
+function getPaymentReadiness(_req, res) {
+  return responseHandler(res, 200, "Payment readiness retrieved", {
+    available: isSslCommerzConfigured(),
+  });
+}
+
+async function getBuyerPayments(req, res) {
+  const payments = await listBuyerPayments(req.auth.userId, req.query);
+  return responseHandler(res, 200, "Payments retrieved successfully", payments);
 }
 
 async function initiatePaymentController(req, res) {
@@ -26,4 +42,10 @@ async function handleIpn(req, res) {
   });
 }
 
-export { initiatePaymentController, handleBrowserCallback, handleIpn };
+export {
+  getPaymentReadiness,
+  getBuyerPayments,
+  initiatePaymentController,
+  handleBrowserCallback,
+  handleIpn,
+};

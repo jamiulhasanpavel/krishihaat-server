@@ -13,6 +13,8 @@ async function getUserProfile(userId) {
     emailVerified: user.emailVerified,
     image: user.image ?? null,
     accountType: user.accountType || "buyer",
+    phone: user.phone ?? null,
+    district: user.district ?? null,
     role: user.role || "user",
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,

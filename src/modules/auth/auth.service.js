@@ -1,3 +1,4 @@
+import { mongoIdCandidates } from "../../utils/mongoId.js";
 import { auth } from "./auth.js";
 import { getDB } from "../../config/db.js";
 
@@ -17,8 +18,8 @@ async function verifySessionJwt(token) {
 
   const session = await getDB().collection("session").findOne(
     {
-      _id: payload.sessionId,
-      userId: payload.sub,
+      _id: { $in: mongoIdCandidates(payload.sessionId) },
+      userId: { $in: mongoIdCandidates(payload.sub) },
       expiresAt: { $gt: new Date() },
     },
     {

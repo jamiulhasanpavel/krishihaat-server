@@ -6,7 +6,7 @@ function createConfigError() {
   return error;
 }
 
-function getSslCommerzConfig() {
+function isSslCommerzConfigured() {
   const {
     sslCommerzMode,
     sslCommerzStoreId,
@@ -20,14 +20,25 @@ function getSslCommerzConfig() {
     !sslCommerzStorePassword?.trim() ||
     !sslCommerzBackendUrl
   ) {
+    return false;
+  }
+
+  return sslCommerzMode !== "live" || new URL(sslCommerzBackendUrl).protocol === "https:";
+}
+
+function getSslCommerzConfig() {
+  const {
+    sslCommerzMode,
+    sslCommerzStoreId,
+    sslCommerzStorePassword,
+    sslCommerzBackendUrl,
+  } = env;
+
+  if (!isSslCommerzConfigured()) {
     throw createConfigError();
   }
 
   const backendUrl = new URL(sslCommerzBackendUrl);
-  if (sslCommerzMode === "live" && backendUrl.protocol !== "https:") {
-    throw createConfigError();
-  }
-
   const gatewayHostname =
     sslCommerzMode === "sandbox" ? "sandbox.sslcommerz.com" : "securepay.sslcommerz.com";
   const gatewayBaseUrl = `https://${gatewayHostname}`;
@@ -48,4 +59,4 @@ function getSslCommerzConfig() {
   };
 }
 
-export { getSslCommerzConfig };
+export { getSslCommerzConfig, isSslCommerzConfigured };

@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { getMongoClient } from "../../config/db.js";
 import {
   findBatchForOrder,
+  findBatchStatuses,
   findOrderByIdForBuyer,
   findOrdersByBuyer,
   insertOrder,
@@ -75,6 +76,7 @@ function toOrderResponse(order) {
     note: order.note,
     status: order.status,
     paymentStatus: order.paymentStatus,
+    batchStatus: order.batchStatus ?? null,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
   };
@@ -203,9 +205,18 @@ async function listBuyerOrders(buyerId, query) {
   const page = parsePageValue(query.page, "page", 1, 10000);
   const limit = parsePageValue(query.limit, "limit", 20, 100);
   const result = await findOrdersByBuyer(buyerId, (page - 1) * limit, limit);
+  const batchStatuses = await findBatchStatuses(
+    result.items.map((order) => order.batchId),
+  );
+  const statusByBatchId = new Map(
+    batchStatuses.map((batch) => [batch._id.toString(), batch.status]),
+  );
 
   return {
-    items: result.items.map(toOrderResponse),
+    items: result.items.map((order) => toOrderResponse({
+      ...order,
+      batchStatus: statusByBatchId.get(order.batchId.toString()) || null,
+    })),
     pagination: {
       page,
       limit,
@@ -225,7 +236,11 @@ async function getBuyerOrderById(orderId, buyerId) {
     throw createHttpError(404, "Order not found");
   }
 
-  return toOrderResponse(order);
+  const [batchStatus] = await findBatchStatuses([order.batchId]);
+  return toOrderResponse({
+    ...order,
+    batchStatus: batchStatus?.status || null,
+  });
 }
 
-export { createOrder, listBuyerOrders, getBuyerOrderById };
+export { createOrder, listBuyerOrders, getBuyerOrderById, toOrderResponse };

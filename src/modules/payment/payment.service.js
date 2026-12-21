@@ -8,6 +8,7 @@ import {
   ensurePaymentIndexes,
   findOrderForPayment,
   findOrderForSettlement,
+  findBuyerPayments,
   findPaymentByTranId,
   insertPayment,
   markPaymentInitiationFailed,
@@ -21,6 +22,23 @@ function createHttpError(statusCode, message) {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
+}
+
+function parsePageValue(value, field, defaultValue, maximum) {
+  if (value === undefined) {
+    return defaultValue;
+  }
+
+  if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) {
+    throw createHttpError(400, `Invalid ${field}`);
+  }
+
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number > maximum) {
+    throw createHttpError(400, `Invalid ${field}`);
+  }
+
+  return number;
 }
 
 function requiredString(value, field, minLength, maxLength) {
@@ -247,10 +265,39 @@ async function failInitiation(payment) {
   }
 }
 
+async function listBuyerPayments(buyerId, query) {
+  if (typeof buyerId !== "string" || !buyerId) {
+    throw createHttpError(401, "Unauthorized");
+  }
+
+  const page = parsePageValue(query.page, "page", 1, 10000);
+  const limit = parsePageValue(query.limit, "limit", 20, 100);
+  const result = await findBuyerPayments(buyerId, (page - 1) * limit, limit);
+
+  return {
+    items: result.items.map((payment) => ({
+      id: payment._id.toString(),
+      orderId: payment.orderId.toString(),
+      transactionId: payment.tranId,
+      amount: payment.amount,
+      currency: payment.currency,
+      status: payment.status,
+      createdAt: payment.createdAt,
+    })),
+    pagination: {
+      page,
+      limit,
+      totalItems: result.totalItems,
+      totalPages: Math.ceil(result.totalItems / limit),
+    },
+  };
+}
+
 async function initiatePayment(buyerId, email, input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw createHttpError(400, "Invalid payment details");
   }
+
   if (typeof input.orderId !== "string" || !/^[\da-f]{24}$/i.test(input.orderId)) {
     throw createHttpError(400, "Invalid order ID");
   }
@@ -525,4 +572,4 @@ async function processGatewayCallback(payload) {
   return { orderId: payment.orderId.toString(), status: "pending" };
 }
 
-export { initiatePayment, processGatewayCallback };
+export { initiatePayment, listBuyerPayments, processGatewayCallback };

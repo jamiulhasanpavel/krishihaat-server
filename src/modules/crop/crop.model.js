@@ -20,4 +20,22 @@ async function findCropById(id) {
     .findOne({ _id: id }, { projection: cropProjection });
 }
 
-export { findCrops, findCropById };
+async function insertCrop(crop) {
+  const result = await getDB().collection("crops").insertOne(crop);
+  return { ...crop, _id: result.insertedId };
+}
+
+async function updateCrop(id, updates) {
+  const result = await getDB().collection("crops").updateOne(
+    { _id: id },
+    { $set: updates },
+  );
+  return result.matchedCount === 1;
+}
+
+async function deleteCrop(id) {
+  const result = await getDB().collection("crops").deleteOne({ _id: id });
+  return result.deletedCount === 1;
+}
+
+export { findCrops, findCropById, insertCrop, updateCrop, deleteCrop };

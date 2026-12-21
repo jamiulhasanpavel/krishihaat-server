@@ -7,12 +7,14 @@ import {
   deleteDraftBatch,
   getBatch,
   getBatches,
+  getOrders,
   updateBatch,
 } from "./operator.controller.js";
 
 const router = Router();
 
 router.use(verifyToken, verifyUser, verifyOperator);
+router.get("/orders", getOrders);
 router.get("/batches", getBatches);
 router.post("/batches", createBatch);
 router.get("/batches/:batchId", getBatch);

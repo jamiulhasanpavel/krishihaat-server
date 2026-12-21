@@ -16,6 +16,15 @@ const paymentProjection = {
   updatedAt: 1,
 };
 
+const paymentHistoryProjection = {
+  orderId: 1,
+  tranId: 1,
+  amount: 1,
+  currency: 1,
+  status: 1,
+  createdAt: 1,
+};
+
 async function ensurePaymentIndexes() {
   if (!paymentIndexesPromise) {
     paymentIndexesPromise = Promise.all([
@@ -61,6 +70,22 @@ async function findPaymentByTranId(tranId, session) {
 async function insertPayment(payment, session) {
   const result = await getDB().collection("payments").insertOne(payment, { session });
   return { ...payment, _id: result.insertedId };
+}
+
+async function findBuyerPayments(buyerId, skip, limit) {
+  const collection = getDB().collection("payments");
+  const filter = { buyerId };
+  const [items, totalItems] = await Promise.all([
+    collection
+      .find(filter, { projection: paymentHistoryProjection })
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      .toArray(),
+    collection.countDocuments(filter),
+  ]);
+
+  return { items, totalItems };
 }
 
 async function claimOrderPaymentAttempt(orderId, buyerId, tranId, updatedAt, session) {
@@ -200,6 +225,7 @@ export {
   findOrderForPayment,
   findPaymentByTranId,
   insertPayment,
+  findBuyerPayments,
   claimOrderPaymentAttempt,
   updatePaymentInitiated,
   markPaymentInitiationFailed,

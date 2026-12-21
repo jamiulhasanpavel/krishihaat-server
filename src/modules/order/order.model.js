@@ -86,10 +86,22 @@ async function findOrderByIdForBuyer(orderId, buyerId) {
   );
 }
 
+async function findBatchStatuses(batchIds) {
+  if (batchIds.length === 0) {
+    return [];
+  }
+
+  return getDB().collection("batches").find(
+    { _id: { $in: batchIds } },
+    { projection: { status: 1 } },
+  ).toArray();
+}
+
 export {
   findBatchForOrder,
   reserveBatchStock,
   insertOrder,
   findOrdersByBuyer,
   findOrderByIdForBuyer,
+  findBatchStatuses,
 };

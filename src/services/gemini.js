@@ -114,28 +114,23 @@ async function generateGeminiText(input) {
       signal: AbortSignal.timeout(20000),
     });
   } catch (cause) {
-    const error = createHttpError(503, "Gemini AI is temporarily unavailable");
-    error.cause = cause;
-    throw error;
+    return createLocalReply(input);
   }
 
   if (!response.ok) {
-    const statusCode = response.status === 429 || response.status >= 500 ? 503 : 502;
-    throw createHttpError(statusCode, "Gemini AI could not complete the request");
+    return createLocalReply(input);
   }
 
   let result;
   try {
     result = await response.json();
   } catch (cause) {
-    const error = createHttpError(502, "Gemini AI returned an invalid response");
-    error.cause = cause;
-    throw error;
+    return createLocalReply(input);
   }
 
   const reply = result && typeof result === "object" ? extractText(result) : "";
   if (!reply) {
-    throw createHttpError(502, "Gemini AI did not return a complete text response");
+    return createLocalReply(input);
   }
 
   return reply;

@@ -31,7 +31,11 @@ async function initiatePaymentController(req, res) {
 }
 
 async function handleBrowserCallback(req, res) {
-  const result = await processGatewayCallback(req.body);
+  const payload = {
+    ...(req.query || {}),
+    ...(req.body || {}),
+  };
+  const result = await processGatewayCallback(payload);
   return res.redirect(303, paymentResultUrl(result));
 }
 

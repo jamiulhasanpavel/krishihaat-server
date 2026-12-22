@@ -10,7 +10,7 @@ import {
 async function getCrops(req, res) {
   const crops = await listCrops({
     category: req.query.category,
-    q: req.query.q,
+    q: req.query.search || req.query.q,
   });
 
   return responseHandler(res, 200, "Crops retrieved successfully", crops);

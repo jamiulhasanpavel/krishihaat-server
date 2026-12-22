@@ -16,6 +16,8 @@ import {
   updateOrderSettlement,
   updatePaymentInitiated,
   updatePaymentSettlement,
+  decrementBatchStock,
+  markOversoldOrder,
 } from "./payment.model.js";
 
 function createHttpError(statusCode, message) {
@@ -107,7 +109,7 @@ async function requestGatewayJson(url, options) {
   }
 }
 
-async function createPaymentAttempt(orderId, buyerId, customerCity, customerPostcode) {
+async function createPaymentAttempt(orderId, buyerId, buyerEmail, customerCity, customerPostcode) {
   await ensurePaymentIndexes();
   const session = getMongoClient().startSession();
   let prepared;
@@ -118,7 +120,7 @@ async function createPaymentAttempt(orderId, buyerId, customerCity, customerPost
       if (!order) {
         throw createHttpError(404, "Order not found");
       }
-      if (order.status !== "pending_payment" || order.paymentStatus !== "pending") {
+      if (order.status !== "pending" || order.paymentStatus !== "unpaid") {
         throw createHttpError(409, "Order is not awaiting payment");
       }
       if (
@@ -151,7 +153,9 @@ async function createPaymentAttempt(orderId, buyerId, customerCity, customerPost
       }
 
       const now = new Date();
-      const tranId = generateTranId();
+      const tranId = typeof order.tranId === "string" && order.tranId
+        ? order.tranId
+        : generateTranId();
       const claimed = await claimOrderPaymentAttempt(
         orderId,
         buyerId,
@@ -167,6 +171,10 @@ async function createPaymentAttempt(orderId, buyerId, customerCity, customerPost
         {
           orderId,
           buyerId,
+          batchId: order.batchId,
+          buyerEmail,
+          operatorEmail: order.batchSnapshot?.operatorEmail || null,
+          cropName: order.batchSnapshot?.cropName || null,
           tranId,
           amount: Number((minorUnits / 100).toFixed(2)),
           currency: "BDT",
@@ -317,6 +325,7 @@ async function initiatePayment(buyerId, email, input) {
   const prepared = await createPaymentAttempt(
     orderId,
     buyerId,
+    customerEmail,
     customerCity,
     customerPostcode,
   );
@@ -367,7 +376,7 @@ async function initiatePayment(buyerId, email, input) {
   );
   if (!updated) {
     const currentPayment = await findPaymentByTranId(prepared.payment.tranId);
-    if (currentPayment && ["paid", "failed", "cancelled"].includes(currentPayment.status)) {
+    if (currentPayment && ["VALID", "FAILED", "CANCELLED"].includes(currentPayment.status)) {
       return {
         status: currentPayment.status,
         orderId: currentPayment.orderId.toString(),
@@ -449,10 +458,12 @@ async function settlePayment(payment, status, transaction) {
       if (!currentPayment) {
         throw createHttpError(404, "Payment transaction not found");
       }
-      if (["paid", "failed", "cancelled"].includes(currentPayment.status)) {
+      if (["VALID", "FAILED", "CANCELLED"].includes(currentPayment.status)) {
         result = {
           orderId: currentPayment.orderId.toString(),
-          status: currentPayment.status,
+          status: currentPayment.status === "VALID"
+            ? "paid"
+            : currentPayment.status.toLowerCase(),
         };
         return;
       }
@@ -467,8 +478,8 @@ async function settlePayment(payment, status, transaction) {
       );
       if (
         !order ||
-        order.status !== "pending_payment" ||
-        order.paymentStatus !== "pending" ||
+        order.status !== "pending" ||
+        order.paymentStatus !== "unpaid" ||
         order.activePaymentTranId !== currentPayment.tranId
       ) {
         throw createHttpError(409, "Order payment state changed");
@@ -481,35 +492,75 @@ async function settlePayment(payment, status, transaction) {
         cardType: transaction.card_type || "",
         settledAt: updatedAt,
       };
-      const paymentUpdated = await updatePaymentSettlement(
-        currentPayment.tranId,
-        status,
-        gatewayReference,
-        updatedAt,
-        session,
-      );
-      const paymentStatus = status === "paid" ? "paid" : status;
-      const orderUpdated = await updateOrderSettlement(
-        order,
-        currentPayment.tranId,
-        status,
-        paymentStatus,
-        updatedAt,
-        session,
-      );
-      if (!paymentUpdated || !orderUpdated) {
-        throw createHttpError(409, "Payment state changed during settlement");
-      }
-
-      if (status !== "paid") {
-        const stockReleased = await releaseBatchStock(
+      if (status === "paid") {
+        const updatedBatch = await decrementBatchStock(
           order.batchId,
           order.quantityKg,
           updatedAt,
           session,
         );
-        if (!stockReleased) {
-          throw createHttpError(500, "Could not restore batch inventory");
+
+        if (!updatedBatch) {
+          const paymentUpdated = await updatePaymentSettlement(
+            currentPayment.tranId,
+            "VALID",
+            gatewayReference,
+            updatedAt,
+            session,
+          );
+          const orderUpdated = await markOversoldOrder(
+            order,
+            currentPayment.tranId,
+            updatedAt,
+            session,
+          );
+          if (!paymentUpdated || !orderUpdated) {
+            throw createHttpError(409, "Oversell refund state changed during settlement");
+          }
+          result = {
+            orderId: currentPayment.orderId.toString(),
+            status: "oversold_refund_pending",
+          };
+          return;
+        }
+
+        const paymentUpdated = await updatePaymentSettlement(
+          currentPayment.tranId,
+          "VALID",
+          gatewayReference,
+          updatedAt,
+          session,
+        );
+        const orderUpdated = await updateOrderSettlement(
+          order,
+          currentPayment.tranId,
+          "paid",
+          "paid",
+          updatedAt,
+          session,
+        );
+        if (!paymentUpdated || !orderUpdated) {
+          throw createHttpError(409, "Payment state changed during settlement");
+        }
+      } else {
+        const settlementStatus = status === "failed" ? "FAILED" : "CANCELLED";
+        const paymentUpdated = await updatePaymentSettlement(
+          currentPayment.tranId,
+          settlementStatus,
+          gatewayReference,
+          updatedAt,
+          session,
+        );
+        const orderUpdated = await updateOrderSettlement(
+          order,
+          currentPayment.tranId,
+          status,
+          "unpaid",
+          updatedAt,
+          session,
+        );
+        if (!paymentUpdated || !orderUpdated) {
+          throw createHttpError(409, "Payment state changed during settlement");
         }
       }
 
@@ -538,10 +589,12 @@ async function processGatewayCallback(payload) {
   if (!payment) {
     throw createHttpError(404, "Payment transaction not found");
   }
-  if (["paid", "failed", "cancelled"].includes(payment.status)) {
+  if (["VALID", "FAILED", "CANCELLED"].includes(payment.status)) {
     return {
       orderId: payment.orderId.toString(),
-      status: payment.status,
+      status: payment.status === "VALID"
+        ? "paid"
+        : payment.status.toLowerCase(),
     };
   }
 

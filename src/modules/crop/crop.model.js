@@ -4,6 +4,9 @@ const cropProjection = {
   name: 1,
   category: 1,
   image: 1,
+  season: 1,
+  description: 1,
+  isActive: 1,
 };
 
 async function findCrops(filter) {

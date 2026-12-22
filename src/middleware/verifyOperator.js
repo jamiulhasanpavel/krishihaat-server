@@ -5,7 +5,7 @@ function forbiddenError() {
 }
 
 function verifyOperator(req, _res, next) {
-  if (req.user?.role !== "operator") {
+  if (req.user?.role !== "operator" || req.user?.isVerified !== true) {
     return next(forbiddenError());
   }
 

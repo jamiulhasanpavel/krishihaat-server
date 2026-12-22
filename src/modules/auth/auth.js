@@ -42,6 +42,25 @@ const auth = betterAuth({
         input: true,
         returned: true,
       },
+      address: {
+        type: "string",
+        required: false,
+        input: true,
+        returned: true,
+      },
+      farmName: {
+        type: "string",
+        required: false,
+        input: true,
+        returned: true,
+      },
+      isVerified: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+        returned: true,
+      },
       role: {
         type: "string",
         required: false,

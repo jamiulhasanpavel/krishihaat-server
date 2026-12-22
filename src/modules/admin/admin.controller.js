@@ -2,7 +2,11 @@ import responseHandler from "../../utils/responseHandler.js";
 import {
   approveOperator,
   getAdminOverview,
+  listAdminBatches,
+  listAdminPayments,
   listPendingOperatorRequests,
+  listUsers,
+  verifyOperatorUser,
 } from "./admin.service.js";
 
 async function getOverview(_req, res) {
@@ -20,4 +24,32 @@ async function approveOperatorRequest(req, res) {
   return responseHandler(res, 200, "Operator approved successfully", operator);
 }
 
-export { getOverview, getPendingOperators, approveOperatorRequest };
+async function getUsers(req, res) {
+  const users = await listUsers(req.query);
+  return responseHandler(res, 200, "Users retrieved successfully", users);
+}
+
+async function verifyUser(req, res) {
+  const user = await verifyOperatorUser(req.params.userId, req.body);
+  return responseHandler(res, 200, "Operator verification updated", user);
+}
+
+async function getBatches(req, res) {
+  const batches = await listAdminBatches(req.query);
+  return responseHandler(res, 200, "Batches retrieved successfully", batches);
+}
+
+async function getPayments(req, res) {
+  const payments = await listAdminPayments(req.query);
+  return responseHandler(res, 200, "Payments retrieved successfully", payments);
+}
+
+export {
+  getOverview,
+  getPendingOperators,
+  approveOperatorRequest,
+  getUsers,
+  verifyUser,
+  getBatches,
+  getPayments,
+};

@@ -1,6 +1,7 @@
 import { getDB } from "../../config/db.js";
 
 const batchProjection = {
+  cropId: 1,
   title: 1,
   cropName: 1,
   category: 1,

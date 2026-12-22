@@ -1,4 +1,5 @@
 import { getDB } from "../../config/db.js";
+import { mongoIdCandidates } from "../../utils/mongoId.js";
 
 async function getAdminOverviewData(startOfToday) {
   const [overview] = await getDB().collection("batches").aggregate([
@@ -97,6 +98,7 @@ async function findPendingOperators(skip, limit) {
   const filter = {
     accountType: "operator",
     role: { $in: ["user", null] },
+    isVerified: { $ne: true },
   };
   const projection = {
     name: 1,
@@ -121,14 +123,101 @@ async function findPendingOperators(skip, limit) {
 async function approveOperatorRequest(userId, updatedAt) {
   const result = await getDB().collection("user").updateOne(
     {
-      _id: userId,
+      _id: { $in: mongoIdCandidates(userId) },
       accountType: "operator",
       role: { $in: ["user", null] },
     },
-    { $set: { role: "operator", updatedAt } },
+    { $set: { role: "operator", isVerified: true, updatedAt } },
   );
 
   return result.modifiedCount === 1;
 }
 
-export { getAdminOverviewData, findPendingOperators, approveOperatorRequest };
+async function findUsers(filter, skip, limit) {
+  const collection = getDB().collection("user");
+  const [items, totalItems] = await Promise.all([
+    collection.find(filter, {
+      projection: {
+        name: 1,
+        email: 1,
+        image: 1,
+        role: 1,
+        accountType: 1,
+        phone: 1,
+        district: 1,
+        isVerified: 1,
+        createdAt: 1,
+      },
+    }).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).toArray(),
+    collection.countDocuments(filter),
+  ]);
+  return { items, totalItems };
+}
+
+async function setUserVerification(userId, isVerified, updatedAt) {
+  const candidates = mongoIdCandidates(userId);
+  const result = await getDB().collection("user").updateOne(
+    {
+      _id: { $in: candidates },
+      accountType: "operator",
+    },
+    {
+      $set: {
+        isVerified,
+        role: isVerified ? "operator" : "user",
+        updatedAt,
+      },
+    },
+  );
+  return result.matchedCount === 1;
+}
+
+async function findAdminBatches(skip, limit) {
+  const collection = getDB().collection("batches");
+  const [items, totalItems] = await Promise.all([
+    collection.find({}, {
+      projection: {
+        title: 1,
+        cropName: 1,
+        operatorName: 1,
+        operatorEmail: 1,
+        harvestDate: 1,
+        totalKg: 1,
+        availableKg: 1,
+        status: 1,
+      },
+    }).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).toArray(),
+    collection.countDocuments({}),
+  ]);
+  return { items, totalItems };
+}
+
+async function findAdminPayments(skip, limit) {
+  const collection = getDB().collection("payments");
+  const [items, totalItems] = await Promise.all([
+    collection.find({}, {
+      projection: {
+        tranId: 1,
+        buyerId: 1,
+        orderId: 1,
+        amount: 1,
+        currency: 1,
+        status: 1,
+        gatewayReference: 1,
+        createdAt: 1,
+      },
+    }).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).toArray(),
+    collection.countDocuments({}),
+  ]);
+  return { items, totalItems };
+}
+
+export {
+  getAdminOverviewData,
+  findPendingOperators,
+  approveOperatorRequest,
+  findUsers,
+  setUserVerification,
+  findAdminBatches,
+  findAdminPayments,
+};

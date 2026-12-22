@@ -50,6 +50,7 @@ function escapeRegex(value) {
 function toBatchResponse(batch) {
   return {
     id: batch._id.toString(),
+    cropId: batch.cropId?.toString() || null,
     title: batch.title,
     cropName: batch.cropName,
     category: batch.category,
@@ -75,7 +76,7 @@ async function listBatches(filters) {
   const category = validateFilter(filters.category, "category", 80);
   const district = validateFilter(filters.district, "district", 80);
   const page = parsePageValue(filters.page, "page", 1, 10000);
-  const limit = parsePageValue(filters.limit, "limit", 6, 100);
+  const limit = parsePageValue(filters.limit, "limit", 9, 100);
   const sortBy = filters.sortBy === undefined ? "harvest-asc" : filters.sortBy;
   const sort = typeof sortBy === "string" &&
     Object.prototype.hasOwnProperty.call(sortOptions, sortBy)
@@ -87,6 +88,9 @@ async function listBatches(filters) {
   }
 
   const filter = { status: "open" };
+  if (filters.availableOnly === "true") {
+    filter.availableKg = { $gt: 0 };
+  }
   if (category) {
     filter.category = {
       $regex: `^${escapeRegex(category)}$`,

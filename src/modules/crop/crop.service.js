@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { getDB } from "../../config/db.js";
 import {
   deleteCrop as deleteCropRecord,
   findCropById,
@@ -35,6 +36,9 @@ function toCropResponse(crop) {
     name: crop.name,
     category: crop.category,
     image: crop.image ?? null,
+    season: crop.season ?? null,
+    description: crop.description ?? null,
+    isActive: crop.isActive !== false,
   };
 }
 
@@ -43,7 +47,7 @@ function parseCropFields(input, partial = false) {
     throw createHttpError(400, "Invalid crop details");
   }
 
-  const allowedFields = new Set(["name", "category", "image"]);
+  const allowedFields = new Set(["name", "category", "image", "season", "description", "isActive"]);
   if (Object.keys(input).some((field) => !allowedFields.has(field))) {
     throw createHttpError(400, "Request contains unsupported fields");
   }
@@ -88,6 +92,27 @@ function parseCropFields(input, partial = false) {
       }
       fields.image = url.toString();
     }
+  }
+
+  if (input.season !== undefined || !partial) {
+    if (typeof input.season !== "string" || input.season.trim().length > 120) {
+      throw createHttpError(400, "Invalid crop season");
+    }
+    fields.season = input.season.trim();
+  }
+  if (input.description !== undefined || !partial) {
+    if (typeof input.description !== "string" || input.description.trim().length > 1000) {
+      throw createHttpError(400, "Invalid crop description");
+    }
+    fields.description = input.description.trim();
+  }
+  if (input.isActive !== undefined) {
+    if (typeof input.isActive !== "boolean") {
+      throw createHttpError(400, "isActive must be boolean");
+    }
+    fields.isActive = input.isActive;
+  } else if (!partial) {
+    fields.isActive = true;
   }
 
   if (partial && Object.keys(fields).length === 0) {
@@ -169,6 +194,16 @@ async function removeCrop(cropId) {
   }
 
   const id = new ObjectId(cropId);
+  const crop = await findCropById(id);
+  if (!crop) {
+    throw createHttpError(404, "Crop not found");
+  }
+  const batchInUse = await getDB().collection("batches").findOne({
+    $or: [{ cropId: id }, { cropName: crop.name }],
+  });
+  if (batchInUse) {
+    throw createHttpError(409, "Crop is used by a batch and cannot be deleted");
+  }
   const deleted = await deleteCropRecord(id);
   if (!deleted) {
     throw createHttpError(404, "Crop not found");

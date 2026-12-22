@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { getDB } from "../../config/db.js";
 import { toBatchResponse } from "../batch/batch.service.js";
 import {
   deleteDraftOperatorBatch,
@@ -15,6 +16,7 @@ const MAX_BATCH_KG = 1_000_000_000;
 const MAX_PRICE = 1_000_000;
 const MAX_DELIVERY_CHARGE = 1_000_000;
 const MAX_BATCH_FIELDS = [
+  "cropId",
   "title",
   "cropName",
   "category",
@@ -40,15 +42,14 @@ const PATCH_FIELDS = [
   "minOrderKg",
   "deliveryCharge",
   "image",
+  "totalKg",
   "status",
 ];
 const statusTransitions = {
-  draft: ["open"],
-  open: ["paused", "ready"],
-  paused: ["open"],
-  ready: ["dispatched"],
+  open: ["dispatched", "cancelled"],
   dispatched: ["delivered"],
   delivered: [],
+  cancelled: [],
 };
 
 function createHttpError(statusCode, message) {
@@ -92,6 +93,11 @@ function parseHarvestDate(value) {
   const date = new Date(`${dateText}T00:00:00.000Z`);
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== dateText) {
     throw createHttpError(400, "Invalid harvest date");
+  }
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  if (date <= today) {
+    throw createHttpError(400, "Harvest date must be in the future");
   }
 
   return date;
@@ -157,6 +163,7 @@ function validateOperator(operator) {
   }
 
   return {
+    cropId: input.cropId ? new ObjectId(input.cropId) : null,
     id: operator.id,
     name: operator.name.trim().slice(0, 120),
   };
@@ -190,7 +197,7 @@ function parseCreateBatch(input, operator) {
       : requiredText(input.farmName, "farm name", 120),
     operatorName: owner.name,
     operatorId: owner.id,
-    status: "draft",
+    status: "open",
     image: parseImage(input.image),
     description: requiredText(input.description, "description", 2000),
     createdAt: now,
@@ -230,6 +237,15 @@ function parseBatchUpdates(input, batch) {
     );
   }
   if (input.image !== undefined) updates.image = parseImage(input.image);
+  if (input.totalKg !== undefined) {
+    const soldKg = Math.max(
+      0,
+      Number(batch.totalKg || 0) - Number(batch.availableKg || 0),
+    );
+    const totalKg = parseInteger(input.totalKg, "total quantity", soldKg || 1, MAX_BATCH_KG);
+    updates.totalKg = totalKg;
+    updates.availableKg = totalKg - soldKg;
+  }
 
   if (input.status !== undefined) {
     if (!Object.hasOwn(statusTransitions, input.status)) {
@@ -331,6 +347,23 @@ async function getOperatorBatch(operatorId, batchId) {
 }
 
 async function createOperatorBatch(operator, input) {
+  if (input?.cropId !== undefined) {
+    if (typeof input.cropId !== "string" || !/^[\da-f]{24}$/i.test(input.cropId)) {
+      throw createHttpError(400, "Invalid crop ID");
+    }
+    const crop = await getDB().collection("crops").findOne({
+      _id: new ObjectId(input.cropId),
+      isActive: { $ne: false },
+    });
+    if (!crop) {
+      throw createHttpError(400, "Crop is inactive or does not exist");
+    }
+    input = {
+      ...input,
+      cropName: crop.name,
+      category: crop.category,
+    };
+  }
   const batch = parseCreateBatch(input, operator);
   const inserted = await insertOperatorBatch(batch);
   return toBatchResponse(inserted);
@@ -362,6 +395,29 @@ async function updateOperatorBatch(operatorId, batchId, input) {
     if (!currentBatch) {
       throw createHttpError(404, "Batch not found");
     }
+
+    if (updates.status === "dispatched") {
+      await getDB().collection("orders").updateMany(
+        { batchId: objectId, status: "confirmed" },
+        { $set: { status: "dispatched", updatedAt: updates.updatedAt } },
+      );
+    } else if (updates.status === "delivered") {
+      await getDB().collection("orders").updateMany(
+        { batchId: objectId, status: "dispatched" },
+        { $set: { status: "delivered", updatedAt: updates.updatedAt } },
+      );
+    } else if (updates.status === "cancelled") {
+      await getDB().collection("orders").updateMany(
+        { batchId: objectId, status: "confirmed" },
+        {
+          $set: {
+            status: "cancelled",
+            paymentStatus: "refund_pending",
+            updatedAt: updates.updatedAt,
+          },
+        },
+      );
+    }
     throw createHttpError(409, "Batch changed; refresh and try again");
   }
 
@@ -381,8 +437,16 @@ async function removeOperatorDraft(operatorId, batchId) {
   if (!batch) {
     throw createHttpError(404, "Batch not found");
   }
-  if (batch.status !== "draft") {
-    throw createHttpError(409, "Only draft batches can be deleted");
+  if (batch.status !== "open") {
+    throw createHttpError(409, "Only open batches can be deleted");
+  }
+
+  const confirmedOrder = await getDB().collection("orders").findOne({
+    batchId: objectId,
+    status: "confirmed",
+  });
+  if (confirmedOrder) {
+    throw createHttpError(409, "A batch with confirmed orders cannot be deleted");
   }
 
   const deleted = await deleteDraftOperatorBatch(objectId, operatorId);
@@ -397,6 +461,40 @@ async function removeOperatorDraft(operatorId, batchId) {
   return { id: batchId };
 }
 
+async function getOperatorStats(operatorId) {
+  if (typeof operatorId !== "string" || !operatorId) {
+    throw createHttpError(401, "Unauthorized");
+  }
+
+  const batches = await getDB().collection("batches").find(
+    { operatorId },
+    { projection: { _id: 1, status: 1, totalKg: 1, availableKg: 1 } },
+  ).toArray();
+  const batchIds = batches.map((batch) => batch._id);
+  const paidOrders = batchIds.length
+    ? await getDB().collection("orders").find(
+        { batchId: { $in: batchIds }, paymentStatus: "paid" },
+        { projection: { quantityKg: 1, total: 1 } },
+      ).toArray()
+    : [];
+  const openBatches = batches.filter((batch) => batch.status === "open").length;
+  const totalKgSold = paidOrders.reduce(
+    (sum, order) => sum + Number(order.quantityKg || 0),
+    0,
+  );
+  const totalRevenue = paidOrders.reduce(
+    (sum, order) => sum + Number(order.total || 0),
+    0,
+  );
+
+  return {
+    totalBatches: batches.length,
+    openBatches,
+    totalKgSold,
+    totalRevenue,
+  };
+}
+
 export {
   listOperatorBatches,
   listOperatorOrders,
@@ -404,4 +502,5 @@ export {
   createOperatorBatch,
   updateOperatorBatch,
   removeOperatorDraft,
+  getOperatorStats,
 };

@@ -3,12 +3,13 @@ import { getBatchById, listBatches } from "./batch.service.js";
 
 async function getBatches(req, res) {
   const batches = await listBatches({
-    q: req.query.q,
+    q: req.query.search || req.query.q,
     category: req.query.category,
     district: req.query.district,
     page: req.query.page,
     limit: req.query.limit,
     sortBy: req.query.sort,
+    availableOnly: req.query.availableOnly,
   });
 
   return responseHandler(res, 200, "Batches retrieved successfully", batches);

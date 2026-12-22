@@ -1,6 +1,7 @@
 import { Router } from "express";
 import verifyToken from "../../middleware/verifyToken.js";
 import verifyUser from "../../middleware/verifyUser.js";
+import verifyBuyer from "../../middleware/verifyBuyer.js";
 import {
   getPaymentReadiness,
   getBuyerPayments,
@@ -11,12 +12,12 @@ import {
 
 const router = Router();
 
-router.get("/readiness", verifyToken, verifyUser, getPaymentReadiness);
-router.get("/", verifyToken, verifyUser, getBuyerPayments);
-router.post("/initiate", verifyToken, verifyUser, initiatePaymentController);
-router.post("/callback/success", handleBrowserCallback);
-router.post("/callback/fail", handleBrowserCallback);
-router.post("/callback/cancel", handleBrowserCallback);
+router.get("/readiness", verifyToken, verifyUser, verifyBuyer, getPaymentReadiness);
+router.get("/", verifyToken, verifyUser, verifyBuyer, getBuyerPayments);
+router.post("/initiate", verifyToken, verifyUser, verifyBuyer, initiatePaymentController);
+router.all("/callback/success", handleBrowserCallback);
+router.all("/callback/fail", handleBrowserCallback);
+router.all("/callback/cancel", handleBrowserCallback);
 router.post("/ipn", handleIpn);
 
 export default router;

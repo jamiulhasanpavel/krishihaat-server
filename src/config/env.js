@@ -118,7 +118,7 @@ if (sslCommerzBackendUrl) {
   }
 }
 
-const geminiModel = process.env.GEMINI_MODEL;
+const geminiModel = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
 if (geminiModel && !/^[a-zA-Z0-9._-]{1,100}$/.test(geminiModel)) {
   throw new Error("GEMINI_MODEL contains invalid characters");
 }

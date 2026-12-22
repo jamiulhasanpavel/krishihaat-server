@@ -2,6 +2,7 @@ import { getDB } from "../../config/db.js";
 
 const orderProjection = {
   batchId: 1,
+  tranId: 1,
   batchSnapshot: 1,
   quantityKg: 1,
   unitPrice: 1,
@@ -33,6 +34,8 @@ async function findBatchForOrder(batchId, session) {
         minOrderKg: 1,
         deliveryCharge: 1,
         farmName: 1,
+        operatorId: 1,
+        operatorEmail: 1,
         status: 1,
       },
       session,

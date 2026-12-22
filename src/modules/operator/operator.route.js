@@ -8,12 +8,14 @@ import {
   getBatch,
   getBatches,
   getOrders,
+  getStats,
   updateBatch,
 } from "./operator.controller.js";
 
 const router = Router();
 
 router.use(verifyToken, verifyUser, verifyOperator);
+router.get("/stats", getStats);
 router.get("/orders", getOrders);
 router.get("/batches", getBatches);
 router.post("/batches", createBatch);

@@ -45,6 +45,8 @@ async function findOrderForPayment(orderId, buyerId, session) {
     {
       projection: {
         buyerId: 1,
+        batchId: 1,
+        tranId: 1,
         buyerName: 1,
         phone: 1,
         deliveryAddress: 1,
@@ -93,8 +95,8 @@ async function claimOrderPaymentAttempt(orderId, buyerId, tranId, updatedAt, ses
     {
       _id: orderId,
       buyerId,
-      status: "pending_payment",
-      paymentStatus: "pending",
+      status: "pending",
+      paymentStatus: "unpaid",
       $or: [
         { activePaymentTranId: { $exists: false } },
         { activePaymentTranId: null },
@@ -183,14 +185,14 @@ async function updateOrderSettlement(order, tranId, status, paymentStatus, updat
   const orderStatus = status === "paid"
     ? "confirmed"
     : status === "failed"
-      ? "payment_failed"
-      : "payment_cancelled";
+      ? "failed"
+      : "cancelled";
   const result = await getDB().collection("orders").updateOne(
     {
       _id: order._id,
       buyerId: order.buyerId,
-      status: "pending_payment",
-      paymentStatus: "pending",
+      status: "pending",
+      paymentStatus: "unpaid",
       activePaymentTranId: tranId,
     },
     {
@@ -220,6 +222,43 @@ async function releaseBatchStock(batchId, quantityKg, updatedAt, session) {
   return result.modifiedCount === 1;
 }
 
+async function decrementBatchStock(batchId, quantityKg, updatedAt, session) {
+  return getDB().collection("batches").findOneAndUpdate(
+    {
+      _id: batchId,
+      status: "open",
+      availableKg: { $gte: quantityKg },
+    },
+    {
+      $inc: { availableKg: -quantityKg },
+      $set: { updatedAt },
+    },
+    { session, returnDocument: "after" },
+  );
+}
+
+async function markOversoldOrder(order, tranId, updatedAt, session) {
+  const result = await getDB().collection("orders").updateOne(
+    {
+      _id: order._id,
+      buyerId: order.buyerId,
+      status: "pending",
+      paymentStatus: "unpaid",
+      activePaymentTranId: tranId,
+    },
+    {
+      $set: {
+        status: "cancelled",
+        paymentStatus: "refund_pending",
+        updatedAt,
+      },
+      $unset: { activePaymentTranId: "" },
+    },
+    { session },
+  );
+  return result.modifiedCount === 1;
+}
+
 export {
   ensurePaymentIndexes,
   findOrderForPayment,
@@ -234,4 +273,6 @@ export {
   updatePaymentSettlement,
   updateOrderSettlement,
   releaseBatchStock,
+  decrementBatchStock,
+  markOversoldOrder,
 };

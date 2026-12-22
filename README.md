@@ -1,5 +1,18 @@
 # KrishiHaat Server
 
+## KrishiHaat API
+
+The backend implements the KrishiHaat assignment using Express, MongoDB, Better Auth, SSLCommerz, and Gemini.
+
+Key API groups:
+
+- Public: `/api/crops`, `/api/batches`
+- Buyer: `/api/orders`, `/api/payments`, `/api/ai/chat`
+- Operator: `/api/operator/batches`, `/api/operator/orders`, `/api/operator/stats`
+- Admin: `/api/admin/overview`, `/api/admin/users`, `/api/admin/batches`, `/api/admin/payments`, `/api/admin/crops`
+
+Protected requests require `Authorization: Bearer <JWT>`. Batch searches support `search`, `category`, `district`, `sort`, `page`, and `limit`. The stock is reduced atomically only after successful SSLCommerz validation. If stock is no longer available during settlement, the order becomes `cancelled` with `refund_pending`.
+
 ## Setup
 
 1. Install dependencies with `npm install`.

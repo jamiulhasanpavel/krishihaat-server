@@ -109,7 +109,7 @@ async function deleteDraftOperatorBatch(batchId, operatorId) {
   const result = await getDB().collection("batches").deleteOne({
     _id: batchId,
     operatorId,
-    status: "draft",
+    status: "open",
   });
 
   return result.deletedCount === 1;

@@ -1,12 +1,12 @@
 import { ObjectId } from "mongodb";
 import { getMongoClient } from "../../config/db.js";
+import generateTranId from "../../utils/generateTranId.js";
 import {
   findBatchForOrder,
   findBatchStatuses,
   findOrderByIdForBuyer,
   findOrdersByBuyer,
   insertOrder,
-  reserveBatchStock,
 } from "./order.model.js";
 
 function createHttpError(statusCode, message) {
@@ -63,6 +63,7 @@ function toOrderResponse(order) {
 
   return {
     id: order._id.toString(),
+    tranId: order.tranId || null,
     batchId: order.batchId.toString(),
     batch: batchSnapshot,
     quantityKg: order.quantityKg,
@@ -130,6 +131,14 @@ async function createOrder(buyerId, input) {
       if (batch.status !== "open") {
         throw createHttpError(409, "Batch is not accepting orders");
       }
+      const harvestDate = batch.harvestDate instanceof Date
+        ? batch.harvestDate
+        : new Date(`${batch.harvestDate}T00:00:00.000Z`);
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      if (!Number.isFinite(harvestDate.getTime()) || harvestDate < today) {
+        throw createHttpError(409, "The harvest date has passed");
+      }
       if (
         !Number.isSafeInteger(batch.minOrderKg) ||
         batch.minOrderKg < 1 ||
@@ -147,15 +156,6 @@ async function createOrder(buyerId, input) {
 
       validateBatchPricing(batch);
       const updatedAt = new Date();
-      const reserved = await reserveBatchStock(
-        batchId,
-        input.quantityKg,
-        updatedAt,
-        session,
-      );
-      if (!reserved) {
-        throw createHttpError(409, "Batch availability changed; refresh and try again");
-      }
 
       const subtotal = input.quantityKg * batch.pricePerKg;
       const total = subtotal + batch.deliveryCharge;
@@ -174,6 +174,8 @@ async function createOrder(buyerId, input) {
             district: batch.district,
             harvestDate: batch.harvestDate,
             farmName: batch.farmName,
+            operatorId: batch.operatorId,
+            operatorEmail: batch.operatorEmail,
           },
           quantityKg: input.quantityKg,
           unitPrice: batch.pricePerKg,
@@ -184,8 +186,9 @@ async function createOrder(buyerId, input) {
           phone,
           deliveryAddress,
           note,
-          status: "pending_payment",
-          paymentStatus: "pending",
+          tranId: generateTranId(),
+          status: "pending",
+          paymentStatus: "unpaid",
           createdAt: updatedAt,
           updatedAt,
         },

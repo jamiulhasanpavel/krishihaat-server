@@ -5,6 +5,7 @@ import {
   listOperatorBatches,
   listOperatorOrders,
   removeOperatorDraft,
+  getOperatorStats,
   updateOperatorBatch,
 } from "./operator.service.js";
 
@@ -25,7 +26,7 @@ async function getBatch(req, res) {
 
 async function createBatch(req, res) {
   const batch = await createOperatorBatch(req.user, req.body);
-  return responseHandler(res, 201, "Batch created as a draft", batch);
+  return responseHandler(res, 201, "Batch created successfully", batch);
 }
 
 async function updateBatch(req, res) {
@@ -38,4 +39,9 @@ async function deleteDraftBatch(req, res) {
   return responseHandler(res, 200, "Draft batch deleted successfully", result);
 }
 
-export { getBatches, getOrders, getBatch, createBatch, updateBatch, deleteDraftBatch };
+async function getStats(req, res) {
+  const stats = await getOperatorStats(req.user.id);
+  return responseHandler(res, 200, "Operator stats retrieved successfully", stats);
+}
+
+export { getBatches, getOrders, getBatch, createBatch, updateBatch, deleteDraftBatch, getStats };

@@ -163,7 +163,6 @@ function validateOperator(operator) {
   }
 
   return {
-    cropId: input.cropId ? new ObjectId(input.cropId) : null,
     id: operator.id,
     name: operator.name.trim().slice(0, 120),
   };
@@ -180,6 +179,7 @@ function parseCreateBatch(input, operator) {
   const now = new Date();
 
   return {
+    cropId: input.cropId ? new ObjectId(input.cropId) : null,
     title: requiredText(input.title, "title", 160),
     cropName: requiredText(input.cropName, "crop name", 120),
     category: requiredText(input.category, "category", 80),
